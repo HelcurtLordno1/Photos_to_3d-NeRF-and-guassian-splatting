@@ -43,13 +43,13 @@ def qa_sources(root):
         ('teacher.py', 'teacher_worker.py', 'teacher_report.py', 'training_worker.py')}
 
 
-def baseline_records(root, baseline):
+def baseline_records(root, baseline, scene='room', counts=(272, 39)):
     from .capture import capture_split
-    frozen, capture = capture_split(baseline, 'room')
+    frozen, capture = capture_split(baseline, scene)
     pairs = [p for path in (baseline / 'artifacts/logs/matrices').glob('topic16-full-*.json')
-        for scene, p in read_json(path)['pairs'].items() if scene == 'room']
-    if len(pairs) != 1 or (len(frozen['train']), len(frozen['eval'])) != (272, 39):
-        raise ValueError('Room baseline matrix/split is ambiguous')
+        for key, p in read_json(path)['pairs'].items() if key == scene]
+    if len(pairs) != 1 or (len(frozen['train']), len(frozen['eval'])) != counts:
+        raise ValueError(scene + ' baseline matrix/split is ambiguous')
     records = {}
     for method in ('nerfacto', 'splatfacto'):
         run = load_run(baseline, inside(baseline, pairs[0]['runs'][method]), require_eval=True)

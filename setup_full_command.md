@@ -2,7 +2,7 @@
 
 Runbook này đối chiếu với scripts hiện tại, [session operations](docs/session_operations.md), [setup snapshot](docs/setup_status_2026-09-23.md), [kiến trúc project](README.md#kien-truc), [bản đồ code](README.md#repository-map) và [Spatial Studio](UI_design/README.md). Dùng để cài máy mới, chạy baseline và mở UI; không xem các lệnh sửa lỗi/pause/release là một chuỗi phải chạy hết. Các file `.md` là hướng dẫn: chạy từng block PowerShell bên trong, không thực thi file Markdown.
 
-**Máy đã có experiments: bắt đầu ở [mục 2](#2-máy-đã-setup-mở-ui-trước), không training lại. Máy mới: mục 1 → 3 → 4 → 5.** Mục 6–10 là lựa chọn vận hành/QA/nghiệm thu khi cần. Đến 13/11/2026, workspace nghiên cứu đã xong baseline 10/10 runs, Room A/B/C và cả năm final Gaussian comparisons. Lệnh train trong runbook này tái lập baseline; không tự tạo Improved-GS. Full reports/checkpoints không có trong clone Git. Trạng thái G-Core/release vẫn tách biệt với việc chạy UI; snapshot setup 2026-09-23 là lịch sử.
+**Máy đã có experiments: bắt đầu ở [mục 2](#2-máy-đã-setup-mở-ui-trước), không training lại. Máy mới: mục 1 → 3 → 4 → 5.** Mục 6–10 là lựa chọn vận hành/QA/nghiệm thu khi cần. Đến 29/11/2026, workspace nghiên cứu đã xong baseline 10/10 runs, cả năm final Gaussian comparisons và study cấu hình Nerfacto trên Room, Bonsai và Garden. Lệnh train trong runbook này tái lập baseline; không tự tạo Improved-GS. Full reports/checkpoints không có trong clone Git. Trạng thái G-Core/release vẫn tách biệt với việc chạy UI; snapshot setup 2026-09-23 là lịch sử.
 
 ## Quy ước trước khi copy lệnh
 
@@ -96,7 +96,7 @@ Với máy chưa setup runtime, bỏ `-RequireRuntime` ở lần kiểm tra đ�
 
 ### 2.1. Đi vào checkout và mở thành phẩm
 
-Nếu terminal đã ở root repo, chỉ cần `Invoke-Topic16.ps1 ui`. Nếu mở terminal mới ở nơi khác, block này hỏi checkout path thật:
+Nếu terminal đã ở root repo, chỉ cần `.\UI_design\scripts\Start-UI.ps1`. Nếu mở terminal mới ở nơi khác, block này hỏi checkout path thật:
 
 ```powershell
 $existingCheckout = Read-Host 'Full path to your existing Topic_16_CV checkout'
@@ -112,7 +112,7 @@ if (Test-Path -LiteralPath $hostRecord) {
         $env:TOPIC16_CONDA_EXE = $sessionHost.conda
     }
 }
-.\Invoke-Topic16.ps1 ui
+.\UI_design\scripts\Start-UI.ps1
 ```
 
 Profile `auto` bật inference khi server được chạy Administrator, còn lại dùng artifacts. Nếu reuse một server artifacts đang chạy, lệnh auto không tự nâng quyền server đó; chọn profile rõ ràng như mục 2.3 để đổi mode.
@@ -284,9 +284,9 @@ Không chạy lại block lượt mới khi `artifacts/logs/research/topic16-ful
 
 Tổng 10 train/eval runs; primary 30k / seed 42 / downscale 2. Poster bị loại khỏi bảng primary; custom là nhóm riêng. Budget iterations bằng nhau không bằng FLOPs hay batch semantics. Không override một method để né OOM rồi coi là cùng protocol.
 
-Một lượt tái lập tạo run IDs, timings và evidence riêng; cùng seed/recipe không bảo đảm output giống từng byte trên phần cứng/runtime khác. `Run-Research` dựng lại bảng/figures/gate từ selected matrices, nhưng các HTML/cases/source bundles đã track ở `reports/topic16-full/review/` là snapshot của nghiên cứu gốc; không dùng chúng hoặc endorsement cũ để ký runs mới.
+Một lượt tái lập tạo run IDs, timings và evidence riêng; cùng seed/recipe không bảo đảm output giống từng byte trên phần cứng/runtime khác. `Run-Research` dựng lại bảng/figures/gate từ selected matrices, nhưng các HTML/cases/source bundles lưu local ở `reports/topic16-full/review/` là snapshot của nghiên cứu gốc; không dùng chúng hoặc endorsement cũ để ký runs mới.
 
-**Tại sao session name quan trọng?** `Run-Research` lấy basename của `SessionDirectory` làm prefix matrices/report. UI builder hiện đọc **cố định** bốn `topic16-full-*.json` và `reports/topic16-full`. Chỉ đổi `Ui.Selection` trong registry chưa đổi selection của builder hiện tại. `Run-Research` không tham số sẽ tạo UTC-name, không tạo đúng baseline UI. Adapter `Invoke-Topic16.ps1 research` cũng không truyền custom option; dùng script direct như block này.
+**Tại sao session name quan trọng?** `Run-Research` lấy basename của `SessionDirectory` làm prefix matrices/report. UI builder hiện đọc **cố định** bốn `topic16-full-*.json` và `reports/topic16-full`. Chỉ đổi `Ui.Selection` trong registry chưa đổi selection của builder hiện tại. `Run-Research` không tham số sẽ tạo UTC-name, không tạo đúng baseline UI.
 
 <a id="baseline-resume"></a>
 

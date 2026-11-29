@@ -265,7 +265,7 @@ def release(root: Path, settings: dict, model: Path, output: Path) -> dict:
         files.extend(p for p in capture.rglob('*') if p.is_file())
     for folder in ('src', 'scripts', 'configs'):
         files.extend(p for p in (root / folder).rglob('*') if p.suffix in ('.py', '.ps1', '.psd1', '.json'))
-    files.extend([root / 'Invoke-Topic16.ps1', root / 'setup_full_command.md'])
+    files.append(root / 'setup_full_command.md')
     files = sorted(set(file_required(path).resolve() for path in files))
     record = {"schema_version": "1.0", "created_at": utc_now(), "git_commit": run["provenance"]["git_commit"],
               "source_diff_sha256": run["provenance"]["git_diff_sha256"], "run_key": record["run_key"],

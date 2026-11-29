@@ -42,7 +42,7 @@ function Ensure-ArtifactServer {
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $prepare
 if ($LASTEXITCODE -ne 0) { throw 'Final UI catalog preparation failed; computation is retained.' }
 Ensure-ArtifactServer
-& (Join-Path $ProjectRoot 'Invoke-Upgrade.ps1') final-ui-check -Study $Study
+& (Join-Path $PSScriptRoot 'Run-Study.ps1') final-ui-check -Study $Study
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $prepare
 if ($LASTEXITCODE -ne 0) { throw 'Final completion catalog preparation failed.' }
 Ensure-ArtifactServer

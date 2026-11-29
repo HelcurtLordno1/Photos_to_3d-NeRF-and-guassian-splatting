@@ -1,4 +1,4 @@
-"""Fresh Room ablations from the saved baseline recipe, without upstream edits."""
+"""Fresh Nerfacto ablations from saved baseline recipes."""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +15,7 @@ from topic16_upgrade.contracts import (digest_json, file_required, inside, nativ
     read_json, relative, sha256, utc_now, write_json)
 
 ARMS = {'A': ('off', True), 'B': ('SO3xR3', False), 'C': ('off', False)}
+CONFIGURATIONS = {**ARMS, 'D': ('SO3xR3', True)}
 
 
 def plain(value):
@@ -49,7 +50,7 @@ def differences(left, right, prefix=''):
 def baseline_config(doc):
     import yaml
     baseline = Path(doc['baseline'])
-    ref = doc['baselines']['nerfacto']['config']
+    ref = doc.get('fresh_recipe', doc['baselines']['nerfacto']['config'])
     path = inside(baseline, ref['path'])
     if sha256(path) != ref['sha256']:
         raise ValueError('Baseline recipe changed')
@@ -59,7 +60,7 @@ def baseline_config(doc):
             or config.max_num_iterations != 30000 or parser.downscale_factor != 2
             or model.camera_optimizer.mode != 'SO3xR3' or not model.use_appearance_embedding
             or not model.use_average_appearance_embedding or model.appearance_embed_dim != 32):
-        raise ValueError('Historical Room configuration differs from the declared reference')
+        raise ValueError('Historical Nerfacto configuration differs from the declared fresh recipe')
     for key in ('load_config', 'load_checkpoint', 'load_dir', 'load_step'):
         if getattr(config, key) is not None:
             raise ValueError('Fresh teacher runs cannot load prior model state')
@@ -70,7 +71,7 @@ def build_config(doc, arm, attempt):
     original = baseline_config(doc)
     config = copy.deepcopy(original)
     root, baseline = Path(doc['root']), Path(doc['baseline'])
-    mode, appearance = ARMS[arm]
+    mode, appearance = CONFIGURATIONS[arm]
     config.pipeline.model.camera_optimizer.mode = mode
     config.pipeline.model.use_appearance_embedding = appearance
     config.output_dir = native_workspace(root) / 'artifacts/runs'
@@ -112,7 +113,7 @@ def verify_dataset(doc, label, filenames, cameras):
 
 
 def verify_pipeline(doc, arm, pipeline):
-    mode, appearance = ARMS[arm]
+    mode, appearance = CONFIGURATIONS[arm]
     model = pipeline.model
     if model.camera_optimizer.config.mode != mode:
         raise ValueError('Live camera optimizer mode did not take effect')
@@ -130,14 +131,15 @@ def verify_pipeline(doc, arm, pipeline):
         'appearance_dimension': field.appearance_embedding_dim,
         'eval_appearance': 'average' if appearance else 'absent',
         'camera_optimizer_group': bool(groups.get('camera_opt')),
-        'train_views': 272, 'eval_views': 39, 'all_camera_and_frame_checks': True}
+        'train_views': len(pipeline.datamanager.train_dataset),
+        'eval_views': len(pipeline.datamanager.eval_dataset), 'all_camera_and_frame_checks': True}
 
 
 def preflight(doc, output):
     import yaml
     records = {}
     output.mkdir(parents=True, exist_ok=True)
-    for arm in ARMS:
+    for arm in doc.get('arms', ('A', 'B', 'C')):
         config, delta = build_config(doc, arm, 'preflight')
         parser = config.pipeline.datamanager.dataparser.setup()
         for label, split in [('train', 'train'), ('eval', 'test')]:
@@ -194,12 +196,20 @@ def train(doc, arm, attempt, output):
     if state['step'] != 29999:
         raise ValueError('Final checkpoint is not the declared 30k result')
     pose = next((v for k, v in state['pipeline'].items() if k.endswith('camera_optimizer.pose_adjustment')), None)
-    pose_summary = {'enabled': ARMS[arm][0] != 'off'}
+    pose_summary = {'enabled': CONFIGURATIONS[arm][0] != 'off'}
     if pose is not None:
         pose_summary.update(translation_l2_mean=float(pose[:, :3].norm(dim=-1).mean()),
             translation_l2_max=float(pose[:, :3].norm(dim=-1).max()),
             rotation_l2_mean=float(pose[:, 3:].norm(dim=-1).mean()),
             rotation_l2_max=float(pose[:, 3:].norm(dim=-1).max()))
+        if 'arms' in doc:
+            train_frames = read_json(inside(Path(doc['baseline']), doc['split']['path']))['train']
+            if pose.shape != (len(train_frames), 6) or not torch.isfinite(pose).all():
+                raise ValueError('Invalid learned training-camera corrections')
+            pose_summary['per_training_camera'] = [
+                {'path': item['path'], 'translation': values[:3], 'rotation_vector': values[3:]}
+                for item, values in zip(train_frames, pose.tolist())
+            ]
     path = config.get_base_dir() / 'config.yml'
     write_json(output / 'training.json', {'status': 'succeeded', 'arm': arm, 'attempt': attempt,
         'step': state['step'], 'iterations': 30000, 'fresh_initialization': True,
@@ -259,7 +269,8 @@ def evaluate(doc, arm, output):
         write_json(output / 'evaluation.json', {'status': 'succeeded', 'step': step,
             'config_sha256': sha256(config_path), 'checkpoint_sha256': sha256(checkpoint),
             'native_metrics': metrics, 'frames': frames, 'live_checks': live,
-            'all39_gt_pixels_equal_historical': True, 'finished_at': utc_now()})
+            'all_gt_pixels_equal_historical': True, 'eval_views': len(frames),
+            'all39_gt_pixels_equal_historical': len(frames) == 39, 'finished_at': utc_now()})
     finally:
         if pipeline is not None:
             close_pipeline(pipeline)
@@ -330,11 +341,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--declaration', type=Path, required=True)
     parser.add_argument('--mode', choices=['preflight', 'integration', 'train', 'evaluate'], required=True)
-    parser.add_argument('--arm', choices=ARMS)
+    parser.add_argument('--arm', choices=CONFIGURATIONS)
     parser.add_argument('--attempt')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     doc = read_json(args.declaration)
+    if args.mode != 'preflight' and args.arm not in doc.get('arms', ARMS):
+        raise ValueError('Worker arm is outside the frozen declaration')
     from topic16_upgrade.runtime import assert_runtime, validate_runtime_snapshot
     assert_runtime(Path(doc['root']), doc['settings'])
     validate_runtime_snapshot(doc['runtime_sha256'])

@@ -9,7 +9,7 @@ $statePath = Join-Path $Directory 'state.json'
 $log = Join-Path $Directory 'console.log'
 try {
     Write-Utf8Text -Path $statePath -Text ($status | ConvertTo-Json)
-    & (Join-Path $ProjectRoot 'Invoke-Upgrade.ps1') teacher-qa -Study teacher-room-v1 *>&1 | ForEach-Object {
+    & (Join-Path $PSScriptRoot 'Run-Study.ps1') teacher-qa -Study teacher-room-v1 *>&1 | ForEach-Object {
         [IO.File]::AppendAllText($log, [string]$_ + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
     }
     $status.status='passed'

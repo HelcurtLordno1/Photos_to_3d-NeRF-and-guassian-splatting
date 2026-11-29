@@ -23,11 +23,17 @@ reports/ui/
 [Rr]eports/
 
 # Private working notes and research plans remain local.
+/AGENTS.md
+/project_research_improvements.md
 Report_computer_vision.md
 upgrade_to_baseline.md
 upgrade_plan.md
 deepseek_ideas.md
 Agent.md
+
+# Local convenience launchers. Public commands live in scripts/.
+/Invoke-Topic16.ps1
+/upgrade/Invoke-Upgrade.ps1
 
 # Downloaded third-party source trees
 third_party/*

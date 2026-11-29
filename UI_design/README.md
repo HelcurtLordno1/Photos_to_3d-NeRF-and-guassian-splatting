@@ -12,7 +12,7 @@ Server đang được kiểm thử ở **http://127.0.0.1:7016**. Mở bằng tr
 Để chạy lại, từ root repo trong native Windows PowerShell:
 
 ```powershell
-.\Invoke-Topic16.ps1 ui
+.\UI_design\scripts\Start-UI.ps1
 # Tương đương:
 .\UI_design\scripts\Start-UI.ps1
 ```

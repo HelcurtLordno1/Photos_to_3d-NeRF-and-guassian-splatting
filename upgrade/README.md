@@ -18,7 +18,7 @@ detail. Completed stage artifacts survive publication failure.
 
 ```powershell
 # Declare once after code/build/validation GT boxes are frozen.
-.\upgrade\Invoke-Upgrade.ps1 final-plan -Study final-quality-v1
+.\upgrade\scripts\Run-Study.ps1 final-plan -Study final-quality-v1
 .\upgrade\scripts\Manage-Session.ps1 -Action Start -Task final -Study final-quality-v1 -Name topic16-final-quality-v1
 .\upgrade\scripts\Manage-Session.ps1 -Action Status -Name topic16-final-quality-v1
 wsl.exe --exec tmux attach -t topic16-final-quality-v1
@@ -75,7 +75,7 @@ baseline training and artifacts are preserved. Failed gates stop the campaign.
 
 ```powershell
 # Plan once; source is frozen before execution.
-.\upgrade\Invoke-Upgrade.ps1 full-plan -Study topic16-full-v1
+.\upgrade\scripts\Run-Study.ps1 full-plan -Study topic16-full-v1
 .\upgrade\scripts\Manage-Session.ps1 -Action Start -Task full -Name topic16-upgrade-full -Study topic16-full-v1
 
 # Attach / inspect without interrupting compute:
@@ -111,9 +111,9 @@ its location is recorded in `upgrade/artifacts/logs/host.json`.
 # Once only; already executed on the current laptop.
 .\upgrade\scripts\Setup-Upgrade.ps1 -CloneFrom topic16-ns115
 
-.\upgrade\Invoke-Upgrade.ps1 inventory -BaselineRoot '.'
-.\upgrade\Invoke-Upgrade.ps1 audit -Scene tea_sets_2
-.\upgrade\Invoke-Upgrade.ps1 plan -Study tea60-v1
+.\upgrade\scripts\Run-Study.ps1 inventory -BaselineRoot '.'
+.\upgrade\scripts\Run-Study.ps1 audit -Scene tea_sets_2
+.\upgrade\scripts\Run-Study.ps1 plan -Study tea60-v1
 .\upgrade\scripts\Test-Upgrade.ps1
 ```
 
@@ -189,12 +189,12 @@ alongside it. Storage reserves 30 GiB plus an estimated 2 GiB per new job;
 these are planning estimates, not guarantees of maximum checkpoint size.
 
 ```powershell
-.\upgrade\Invoke-Upgrade.ps1 plan -Study tea-sweep-v1
+.\upgrade\scripts\Run-Study.ps1 plan -Study tea-sweep-v1
 .\upgrade\scripts\Manage-Session.ps1 -Action Start -Name topic16-upgrade-sweep -Study tea-sweep-v1
 ```
 
 Direct execution is also available, but do not combine it with an active
-managed session: `.\upgrade\Invoke-Upgrade.ps1 run -Study tea60-v1 -Resume`.
+managed session: `.\upgrade\scripts\Run-Study.ps1 run -Study tea60-v1 -Resume`.
 
 ## Evidence and the shared UI
 
@@ -224,10 +224,10 @@ The worker refreshes the shared catalog when its study finishes. To refresh
 manually or after changing an index:
 
 ```powershell
-.\upgrade\Invoke-Upgrade.ps1 publish
+.\upgrade\scripts\Run-Study.ps1 publish
 .\UI_design\scripts\Prepare-UIAssets.ps1
 .\UI_design\scripts\Build-UI.ps1
-.\Invoke-Topic16.ps1 ui
+.\UI_design\scripts\Start-UI.ps1
 ```
 
 Restart an already-running studio to load a new catalog revision. One checkout
@@ -260,7 +260,7 @@ Official data download and canonicalization have independent entry points:
 .\upgrade\scripts\Download-Datasets.ps1 -Mode benchmark
 .\upgrade\scripts\Prepare-Scene.ps1 -Dataset bonsai
 # Produces upgrade/data/captures/bonsai/split.json without baseline training.
-.\upgrade\Invoke-Upgrade.ps1 audit -Scene bonsai -BaselineRoot '.\upgrade' `
+.\upgrade\scripts\Run-Study.ps1 audit -Scene bonsai -BaselineRoot '.\upgrade' `
     -SplitPath '.\upgrade\data\captures\bonsai\split.json'
 ```
 
@@ -286,15 +286,16 @@ HEAD, working-tree state and protected source/report hashes.
 matrices, split/config/checkpoint/export references and recorded checksums.
 Large model files initially use size/mtime plus their original recorded hashes;
 full rehashing is explicit with inventory `-FullHash`. This is not an off-disk
-backup of videos/checkpoints. `.\upgrade\Invoke-Upgrade.ps1 verify` checks the
-protected baseline after execution. Original benchmark experiment commit and
-current adapter/source revision remain distinct.
+backup of videos/checkpoints. `.\upgrade\scripts\Run-Study.ps1 verify` checks
+the exact archived paths and hashes. For a historical source audit from a newer
+checkout, point `-BaselineRoot` to the preserved baseline checkout and its
+artifacts.
 
 ```powershell
 .\upgrade\scripts\Test-Upgrade.ps1
 .\scripts\Test-Project.ps1 -PythonExecutable 'D:\Miniconda3\miniconda_download\envs\topic16-upgrade-ns115\python.exe'
 .\UI_design\scripts\Test-UI.ps1
-.\upgrade\Invoke-Upgrade.ps1 verify
+.\upgrade\scripts\Run-Study.ps1 verify
 ```
 
 The exact checks and native smoke status are recorded in `reports/IMPLEMENTATION.md`.
@@ -313,8 +314,8 @@ When a controller/validator repair is needed after training, explicitly preserve
 that study's original numerical adapter before Resume:
 
 ```powershell
-.\upgrade\Invoke-Upgrade.ps1 repair-study -Study tea60-v1
-.\upgrade\Invoke-Upgrade.ps1 preflight -Study tea60-v1
+.\upgrade\scripts\Run-Study.ps1 repair-study -Study tea60-v1
+.\upgrade\scripts\Run-Study.ps1 preflight -Study tea60-v1
 .\upgrade\scripts\Manage-Session.ps1 -Action Resume -Name topic16-upgrade
 ```
 

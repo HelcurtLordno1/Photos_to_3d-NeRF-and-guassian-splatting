@@ -27,12 +27,13 @@ try {
     if ($job.PSObject.Properties['task'] -and $job.task -eq 'confirmation') { $command = 'confirmation-run' }
     if ($job.PSObject.Properties['task'] -and $job.task -eq 'final') { $command = 'final-run' }
     if ($job.PSObject.Properties['task'] -and $job.task -eq 'teacher') { $command = 'teacher-run' }
-    & (Join-Path $ProjectRoot 'Invoke-Upgrade.ps1') $command @parameters *>&1 | ForEach-Object { Write-Log $_ }
+    if ($job.PSObject.Properties['task'] -and $job.task -eq 'configuration') { $command = 'configuration-run' }
+    & (Join-Path $PSScriptRoot 'Run-Study.ps1') $command @parameters *>&1 | ForEach-Object { Write-Log $_ }
     $state.status = 'succeeded'
     # Publish into the one existing UI cache after successful compute. This
     # independently uses the UI's registered baseline environment, never installs packages.
     $prepare = Join-Path $hostRecord.BaselineRoot 'UI_design\scripts\Prepare-UIAssets.ps1'
-    if (Test-Path -LiteralPath $prepare) {
+    if ($command -ne 'configuration-run' -and (Test-Path -LiteralPath $prepare)) {
         try {
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $prepare *>&1 | ForEach-Object { Write-Log $_ }
             if ($LASTEXITCODE -ne 0) { throw 'Shared catalog preparation failed.' }

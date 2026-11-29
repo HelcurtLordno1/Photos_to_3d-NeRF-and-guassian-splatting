@@ -89,6 +89,16 @@ Mean theo held-out views, cùng GT/camera và evaluator RGB8; SSIM/LPIPS trung b
 
 **Room Nerfacto A/B/C:** ba cấu hình train mới 30k bước để kiểm tra camera optimizer và appearance embedding. Tắt cả hai đạt **30.30 dB native float** trên 39 held-out views; đây là kết quả một seed, tách biệt với bảng Gaussian ở trên.
 
+**Kiểm tra độ nhạy cấu hình Nerfacto.** Study `configuration-v1` hoàn tất thiết kế 2×2 trên Room và kiểm tra hiệu ứng tắt đồng thời camera optimizer và appearance embedding trên Bonsai và Garden. Cả ba phép so sánh dùng một seed và evaluator RGB8 chung.
+
+| Scene | Cả hai bật · PSNR ↑ | Cả hai tắt · PSNR ↑ | Chênh lệch | Views cải thiện |
+|---|---:|---:|---:|---:|
+| **Room** | 23.07 dB | **30.29 dB** | **+7.22 dB** | 39 / 39 |
+| **Bonsai** | 21.26 dB | **29.75 dB** | **+8.49 dB** | 36 / 37 |
+| **Garden** | 21.44 dB | **24.21 dB** | **+2.77 dB** | 24 / 24 |
+
+Trên Room, khoảng cách đến Splatfacto giảm từ **8.58 dB xuống 1.36 dB**. Các đối chứng Room và Bonsai được train fresh. Garden dùng đối chứng lưu trữ đã kiểm tra tính tương thích. Tổng cộng **99/100** held-out views tăng PSNR. Các mức chênh lệch được tính trước khi làm tròn.
+
 **Giới hạn:** một số view Room/Poster chưa đạt mục tiêu browser parity; Garden chưa đạt 30 FPS ở profile đo. Ảnh 4K/8K là output inference, không phải dữ liệu nguồn mới. Các kết quả âm và giới hạn vẫn được giữ trong benchmark.
 
 <a id="chay-ui"></a>
@@ -99,7 +109,7 @@ Mean theo held-out views, cùng GT/camera và evaluator RGB8; SSIM/LPIPS trung b
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\Invoke-Topic16.ps1 ui
+.\UI_design\scripts\Start-UI.ps1
 ```
 
 Mở URL launcher thông báo, mặc định **http://127.0.0.1:7016**. Chọn scene → **Bản hiển thị: Compare** → **Improved-GS · selected final · 30,000 steps**. Dùng **Ctrl+F5** nếu còn cache cũ.
@@ -108,15 +118,15 @@ Mở URL launcher thông báo, mặc định **http://127.0.0.1:7016**. Chọn s
 <summary><strong>Cập nhật catalog/build hoặc dừng UI</strong></summary>
 
 ```powershell
-.\Invoke-Topic16.ps1 ui-prepare
-.\Invoke-Topic16.ps1 ui-build
-.\Invoke-Topic16.ps1 ui
+.\UI_design\scripts\Prepare-UIAssets.ps1
+.\UI_design\scripts\Build-UI.ps1
+.\UI_design\scripts\Start-UI.ps1
 ```
 
 Dừng server từ terminal khác:
 
 ```powershell
-.\Invoke-Topic16.ps1 ui-stop
+.\UI_design\scripts\Stop-UI.ps1
 ```
 
 </details>
@@ -150,10 +160,10 @@ Set-Location -LiteralPath $checkoutRoot
 Set-Location -LiteralPath 'C:\CVProjects\Topic_16_CV'
 Set-ExecutionPolicy -Scope Process Bypass
 $ErrorActionPreference = 'Stop'
-.\Invoke-Topic16.ps1 setup-all
+.\scripts\Setup-Project.ps1
 .\scripts\Test-Project.ps1 -RequireRuntime
 .\scripts\Test-Datasets.ps1 -Mode all -WriteManifest
-.\Invoke-Topic16.ps1 ui-setup
+.\UI_design\scripts\Setup-UI.ps1
 ```
 
 **3. Chuẩn bị Tea.** Lấy video gốc `tea_sets_2.mp4` từ nhóm; làm [capture và review](setup_full_command.md#tea-capture) đến hết bước approval. Video không được tải tự động. Thiếu video thì chưa tái lập đủ bộ năm scene; không chạy bước 4 với dữ liệu custom khác tên/identity.
@@ -169,9 +179,9 @@ Nếu session đã tồn tại nhưng chưa xong, dùng [Resume cùng session](s
 **5. Khi training/evaluation/export hoàn tất**, tạo catalog rồi mở UI:
 
 ```powershell
-.\Invoke-Topic16.ps1 ui-prepare
-.\Invoke-Topic16.ps1 ui-build
-.\Invoke-Topic16.ps1 ui
+.\UI_design\scripts\Prepare-UIAssets.ps1
+.\UI_design\scripts\Build-UI.ps1
+.\UI_design\scripts\Start-UI.ps1
 ```
 
 Các lệnh trên tái lập **baseline Nerfacto/Splatfacto**. Compare của Improved-GS chỉ có khi workspace chứa đủ artifacts upgrade đã xác thực; runtime/protocol nghiên cứu nằm riêng dưới `upgrade/`.
@@ -184,14 +194,12 @@ Các lệnh trên tái lập **baseline Nerfacto/Splatfacto**. Compare của Imp
 
 ```text
 Topic_16_CV/
-├── Invoke-Topic16.ps1           Lệnh nhanh: setup, QA, UI
 ├── configs/project.psd1        Pins, datasets và protocol baseline
 ├── scripts/                    Entrypoints Windows PowerShell
 ├── src/topic16/                Data, training, evaluation, contracts
 ├── upgrade/                    Nhánh nghiên cứu tách khỏi baseline
-│   ├── Invoke-Upgrade.ps1       Dispatcher cho các study
 │   ├── configs/                Protocols Room, Tea và final campaign
-│   ├── scripts/                Setup runtime và managed sessions riêng
+│   ├── scripts/                Setup runtime, Run-Study.ps1 và managed sessions
 │   └── src/topic16_upgrade/    Gaussian backend, bounded loading, reports
 ├── UI_design/
 │   ├── frontend/               React, Three.js, comparison, benchmark

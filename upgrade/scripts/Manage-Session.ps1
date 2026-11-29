@@ -3,7 +3,7 @@ param(
     [ValidateSet('Start','Resume','Stop','Status','Attach')][string]$Action = 'Status',
     [ValidatePattern('^[a-z0-9][a-z0-9_-]*$')][string]$Name = 'topic16-upgrade',
     [string]$Study = 'tea60-v1',
-    [ValidateSet('study','full','quality','research','confirmation','final','teacher')][string]$Task = 'study',
+    [ValidateSet('study','full','quality','research','confirmation','final','teacher','configuration')][string]$Task = 'study',
     [string]$SplitPath
 )
 . (Join-Path $PSScriptRoot 'lib\Common.ps1')
@@ -25,6 +25,16 @@ if ($Action -eq 'Status') {
         $savedJob = Get-Content -LiteralPath $jobPath -Raw -Encoding UTF8 | ConvertFrom-Json
         $confirmationStudy = $savedJob.study
         $showConfirmation = $savedJob.PSObject.Properties['task'] -and $savedJob.task -eq 'confirmation'
+        if ($savedJob.PSObject.Properties['task'] -and $savedJob.task -eq 'configuration') {
+            $configurationPath = Join-Path $ArtifactRoot ('jobs\configuration\' + $savedJob.study + '\state.json')
+            Get-Content -LiteralPath $configurationPath -Raw -Encoding UTF8 | ConvertFrom-Json |
+                Select-Object study,status,phase,arms,scenes,error | ConvertTo-Json -Depth 7
+            if (Test-Path -LiteralPath $active) {
+                $progress = (Get-Content -LiteralPath $active -Raw -Encoding UTF8 | ConvertFrom-Json).progress
+                $progressPath = Join-Path $ProjectRoot $progress
+                if (Test-Path -LiteralPath $progressPath) { Get-Content -LiteralPath $progressPath -Raw -Encoding UTF8 }
+            }
+        }
         if ($savedJob.PSObject.Properties['task'] -and $savedJob.task -eq 'teacher') {
             $teacherPath = Join-Path $ArtifactRoot ('jobs\teacher\' + $savedJob.study + '\state.json')
             if (Test-Path -LiteralPath $teacherPath) {
@@ -101,7 +111,9 @@ if ($Action -eq 'Stop') {
 if ($LASTEXITCODE -ne 0) { throw 'Install tmux in the active WSL distribution before Start.' }
 if ($Action -eq 'Start') {
     if (Test-Path -LiteralPath $jobPath) { throw 'Session already exists. Use Resume.' }
-    if ($Task -eq 'teacher') {
+    if ($Task -eq 'configuration') {
+        if (-not (Test-Path -LiteralPath (Join-Path $ArtifactRoot ('jobs\configuration\' + $Study + '\declaration.json')))) { throw 'Run configuration-plan before Start.' }
+    } elseif ($Task -eq 'teacher') {
         if (-not (Test-Path -LiteralPath (Join-Path $ArtifactRoot ('jobs\teacher\' + $Study + '\declaration.json')))) { throw 'Run teacher-plan before Start.' }
     } elseif ($Task -eq 'final') {
         if (-not (Test-Path -LiteralPath (Join-Path $ArtifactRoot ('jobs\final\' + $Study + '\declaration.json')))) { throw 'Run final-plan before Start.' }
